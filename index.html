@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taller Maker · CNC</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#4a22b8;--bg2:#1f1260;--seg:#4a35d6;--cy:#19e0ff;--am:#ffb02e;--pn:#2a1a8c;--pn2:#34219f;--tx:#fff;--ink:#1b0f5c}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{font-family:"Nunito",system-ui,sans-serif;color:var(--tx);background:#d6d6d9;padding:24px;display:flex;flex-direction:column;min-height:100vh;overflow-x:hidden;user-select:none;-webkit-user-select:none}
+h1,h2,.hd{font-family:"Baloo 2","Nunito",system-ui,sans-serif}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
+
+/* tablero de corcho con marco de madera */
+.board{position:fixed;inset:10px;z-index:-1;border:16px solid #d9a96f;border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#7a6552,#6a5646 80%);box-shadow:0 0 0 3px #b98d57,inset 0 0 40px rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.25)}
+/* barra superior */
+.top{display:flex;align-items:center;gap:14px;padding:18px 22px 0;flex-wrap:wrap}
+.segs{display:flex;gap:12px;flex:1;min-width:220px}
+.seg{height:10px;flex:1;border-radius:10px;background:var(--seg);transition:background .4s}
+.seg.done{background:#7f6bff}.seg.on{background:var(--cy);box-shadow:0 0 14px var(--cy)}
+.pill{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:16px;background:var(--pn);border:2px solid #5a45e8;font-weight:800;cursor:pointer}
+.pill.loc{background:var(--pn2);border-color:#5a45e8;color:#e6dcff}
+.bars{display:flex;gap:3px;align-items:flex-end;height:18px}
+.bars i{width:5px;height:100%;background:var(--cy);border-radius:2px;transform-origin:bottom;transform:scaleY(.4)}
+.speaking .bars i{animation:eq .5s ease-in-out infinite alternate}
+.speaking .bars i:nth-child(2){animation-delay:.15s}.speaking .bars i:nth-child(3){animation-delay:.3s}
+@keyframes eq{to{transform:scaleY(1)}}
+
+/* tablero */
+main{flex:1;width:100%;max-width:1000px;margin:0 auto;padding:22px 18px 8px;text-align:center}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.1;font-weight:800;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.sub{margin:8px 0 22px;color:#f0e4d2;font-weight:600;font-size:clamp(15px,2.2vw,19px)}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.slot{aspect-ratio:1.25;min-height:84px;border:3px dashed rgba(255,255,255,.4);border-radius:12px;background:rgba(0,0,0,.14);position:relative;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.slot b{position:absolute;top:4px;left:10px;font:800 20px "Baloo 2",sans-serif;color:rgba(255,255,255,.6)}
+.slot.hot{background:rgba(25,224,255,.18);border-color:var(--cy)}
+.pool{margin-top:26px;min-height:140px;border-radius:18px;padding:14px;display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:center;background:rgba(0,0,0,.16)}
+.pooltitle{margin-top:22px;font-weight:800;color:#f0e4d2}
+
+/* posits */
+.note{width:100%;height:100%;padding:10px 8px;display:grid;place-items:center;border-radius:4px 4px 14px 4px;font:800 clamp(15px,2.4vw,22px)/1.1 "Baloo 2","Nunito",sans-serif;color:var(--ink);box-shadow:0 5px 0 rgba(0,0,0,.25),0 12px 16px rgba(0,0,0,.3);cursor:grab;touch-action:none;position:relative;text-align:center}
+.note:after{content:"";position:absolute;top:0;right:0;border-width:0 18px 18px 0;border-style:solid;border-color:rgba(0,0,0,.14) rgba(0,0,0,.14) transparent transparent}
+.pool .note{width:clamp(110px,19vw,160px);height:clamp(84px,14vw,118px)}
+.slot .note{position:absolute;inset:6px;width:auto;height:auto}
+.note.drag{position:fixed;z-index:50;pointer-events:none;box-shadow:0 18px 26px rgba(0,0,0,.4);transform:rotate(-4deg) scale(1.06)}
+.note.ok{outline:4px solid #5cff9a;cursor:default}
+.note.ok:before{content:"✔";position:absolute;bottom:2px;right:8px;color:#fff;text-shadow:0 0 3px #000;font-size:18px}
+.note.bad{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.c0{background:linear-gradient(#c23a1f,#9e2a14);color:#fff}.c1{background:linear-gradient(#4468d0,#2f4eb0);color:#fff}.c2{background:linear-gradient(#d8e55a,#b8c93c)}.c3{background:linear-gradient(#f0a640,#d98820)}.c4{background:linear-gradient(#35b09b,#238a78);color:#fff}
+
+/* guía de misión */
+.guide{margin:14px 18px 22px;align-self:center;width:calc(100% - 36px);max-width:960px;background:linear-gradient(160deg,#2c1b92,#241477);border:4px solid var(--am);border-radius:26px;padding:20px 26px 22px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.guide[hidden]{display:none}
+.gh{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.14em;color:var(--am)}
+.gh .x{margin-left:auto;background:none;border:0;font-size:30px;line-height:1;cursor:pointer;padding:0 6px}
+.msg{margin:14px 0 18px;font-size:clamp(17px,2.4vw,22px);font-weight:700;line-height:1.4;min-height:62px}
+.acts{display:flex;gap:12px;flex-wrap:wrap}
+.btn{background:transparent;border:3px solid var(--am);color:var(--am);padding:10px 18px;border-radius:16px;font-weight:800;cursor:pointer}
+.btn:hover{background:rgba(255,176,46,.15)}
+.btn.main{background:var(--am);color:var(--ink)}
+.btn[hidden]{display:none}
+@media (max-width:640px){.slots{grid-template-columns:repeat(3,1fr)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.stage{margin:6px auto 0;max-width:860px;background:rgba(0,0,0,.18);border-radius:18px;padding:10px}
+.stage svg{width:100%;height:auto;display:block}
+svg text{font-family:"Baloo 2","Nunito",sans-serif;font-weight:800;pointer-events:none}
+.lab{fill:#fff;font-size:15px;paint-order:stroke;stroke:#1b0f5c;stroke-width:4px;stroke-linejoin:round;text-anchor:middle}
+.hs{transition:filter .2s}.hs:hover{filter:drop-shadow(0 0 7px #19e0ff)}
+.glow{animation:gl .7s ease-in-out infinite alternate}
+@keyframes gl{from{filter:drop-shadow(0 0 2px #ffb02e)}to{filter:drop-shadow(0 0 14px #ffb02e)}}
+.spin{animation:sp .6s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes sp{to{transform:rotate(360deg)}}
+#lid{transform-box:fill-box;transform-origin:top;transition:transform .6s}#lid.open{transform:scaleY(.12)}
+#sheet,#sheetBed{transition:opacity .6s}
+#clamps rect{transition:transform .6s}
+#clamps rect:nth-child(1){transform:translate(-18px,-14px)}#clamps rect:nth-child(2){transform:translate(18px,-14px)}
+#clamps rect:nth-child(3){transform:translate(-18px,14px)}#clamps rect:nth-child(4){transform:translate(18px,14px)}
+#clamps.in rect{transform:none!important}
+</style>
+</head>
+<body>
+
+<div class="board"></div>
+<div class="top">
+  <div class="segs" id="segs"></div>
+  <button class="pill loc" id="locBtn" title="Repetir lo que dice el locutor"><span class="bars"><i></i><i></i><i></i></span>Locutor</button>
+  <button class="pill" id="sndBtn" aria-pressed="true">🎮 Sonido: sí</button>
+</div>
+
+<main>
+  <h1 id="title">CNC</h1>
+  <p class="sub" id="sub">Haz clic en las partes de la máquina, en el orden correcto</p>
+  <div class="stage"><svg id="svg" viewBox="0 0 680 400" role="img" aria-label="CNC">
+<rect x="30" y="30" width="510" height="350" rx="14" fill="#4a5160" stroke="#22252d" stroke-width="4"/>
+<rect x="60" y="60" width="450" height="290" rx="6" fill="#3a404d"/>
+<g id="stock" class="hs"><rect x="160" y="110" width="250" height="190" rx="4" fill="#d9a96f" stroke="#a97c45" stroke-width="3"/><path d="M165 135h240M165 185h240M165 235h240M165 280h240" stroke="#c28f55" stroke-width="2" opacity=".6"/></g>
+<path id="cutp" pointer-events="none" d="M200 150H370V180H200V210H370V240H200V270H370" fill="none" stroke="#6b4423" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="orig" opacity="0" pointer-events="none"><path d="M146 110h28M160 96v28" stroke="#ff3b3b" stroke-width="3"/><circle cx="160" cy="110" r="7" fill="none" stroke="#ff3b3b" stroke-width="3"/><text class="lab" x="160" y="86">0,0</text></g>
+<g id="clamps" class="hs" fill="#3b82f6" stroke="#1d3f8a" stroke-width="3"><rect x="152" y="102" width="26" height="20" rx="3"/><rect x="392" y="102" width="26" height="20" rx="3"/><rect x="152" y="280" width="26" height="20" rx="3"/><rect x="392" y="280" width="26" height="20" rx="3"/></g>
+<text class="lab" x="285" y="330">Sujeciones</text>
+<rect id="gx" x="60" y="83" width="450" height="14" fill="#9aa0ad" stroke="#22252d" stroke-width="2"/>
+<g id="spindle" class="hs" transform="translate(110,90)"><circle r="20" fill="#cfd3dc" stroke="#333" stroke-width="4"/><circle id="bit" r="0" fill="#ffb02e" stroke="#333" stroke-width="2"/><text class="lab" y="-28">Husillo</text></g>
+<g id="glasses" class="hs"><rect x="575" y="28" width="70" height="62" fill="rgba(0,0,0,0)"/><text x="610" y="75" font-size="50" text-anchor="middle">🥽</text></g><text class="lab" x="610" y="106">Gafas</text>
+<rect x="560" y="120" width="100" height="260" rx="8" fill="#2e3340"/>
+<text id="d1" x="568" y="143" fill="#7dffb0" font-size="12">Gafas: no</text><text id="d2" x="568" y="161" fill="#7dffb0" font-size="12">Fresa: no</text><text id="d3" x="568" y="179" fill="#7dffb0" font-size="12">Origen: no</text><text id="d4" x="568" y="197" fill="#7dffb0" font-size="12">Estado: espera</text>
+<g id="zero" class="hs"><rect x="572" y="226" width="76" height="32" rx="6" fill="#3b82f6"/><text x="610" y="248" fill="#fff" text-anchor="middle" font-size="15">Origen</text></g>
+<g id="start" class="hs"><rect x="572" y="270" width="76" height="32" rx="6" fill="#2fbf5b"/><text x="610" y="292" fill="#fff" text-anchor="middle" font-size="15">Iniciar</text></g>
+<circle cx="610" cy="334" r="16" fill="#d62a2a" stroke="#7a1010" stroke-width="4"/><text class="lab" x="610" y="370">Paro</text>
+<g id="fx" pointer-events="none"></g></svg></div>
+</main>
+
+<section class="guide" id="guide" aria-live="polite">
+  <div class="gh"><span>⚙️</span><span>GUÍA DE MISIÓN</span><button class="x" id="closeG" aria-label="Cerrar guía">✕</button></div>
+  <p class="msg" id="msg"></p>
+  <div class="acts">
+    <button class="btn main" id="goBtn">Comenzar</button>
+    <button class="btn" id="hintBtn">💡 Pista</button>
+    <button class="btn" id="repBtn">🔁 Repetir</button>
+    <button class="btn" id="voiceBtn">🔊 Voz: sí</button>
+  </div>
+</section>
+
+<script>
+/* ---------- cursor pixel (reemplaza el cursor por una flecha pixelada) ---------- */
+(function(){
+  const m=["o..........","oo.........","owo........","owwo.......","owwwo......","owwwwo.....","owwwwwo....","owwwwwwo...","owwwwwwwo..","owwwwwooooo","owwowwo....","owo.owwo...","oo..owwo...","o....owwo..",".....owwo..","......oo..."];
+  const S=2;let r="";
+  m.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!==".")r+=`<rect x='${x*S}' y='${y*S}' width='${S}' height='${S}' fill='${c==="o"?"%231b0f5c":"%23ffffff"}'/>`}));
+  const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='${11*S}' height='${16*S}' shape-rendering='crispEdges'>${r}</svg>`;
+  const st=document.createElement("style");
+  st.textContent=`*,*:hover,button,.note{cursor:url("data:image/svg+xml,${svg.replace(/"/g,"'").replace(/#/g,"%23").replace(/</g,"%3C").replace(/>/g,"%3E")}") 0 0,auto!important}`;
+  document.head.appendChild(st);
+})();
+
+/* ---------- sonido (efectos con Web Audio) ---------- */
+let AC=null,sndOn=true,voiceOn=true;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+function tone(f,d,type="square",v=.07,delay=0,to){
+  if(!sndOn)return;const c=ac();if(!c)return;
+  const t=c.currentTime+delay,o=c.createOscillator(),g=c.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(c.destination);o.start(t);o.stop(t+d+.02);
+}
+const SFX={
+  click:()=>tone(800,.05),
+  pick:()=>tone(520,.07),
+  drop:()=>tone(200,.12,"triangle",.14,0,110),
+  ok:()=>{tone(660,.1);tone(880,.14,"square",.07,.09)},
+  bad:()=>tone(150,.3,"sawtooth",.08,0,70),
+  win:()=>[523,659,784,1046,1318].forEach((f,i)=>tone(f,.18,"square",.07,i*.11))
+};
+
+/* ---------- locutor (síntesis de voz del navegador) ---------- */
+let lastMsg="";
+function say(text){
+  lastMsg=text;document.getElementById("msg").textContent=text;
+  document.getElementById("guide").hidden=false;
+  if(!voiceOn||!("speechSynthesis" in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang="es-PE";u.rate=1;u.pitch=1.1;
+  const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(v)u.voice=v;
+  const loc=document.getElementById("locBtn");
+  u.onstart=()=>loc.classList.add("speaking");u.onend=u.onerror=()=>loc.classList.remove("speaking");
+  speechSynthesis.speak(u);
+}
+
+
+const $=id=>document.getElementById(id),S=q=>document.querySelector(q),NS="http://www.w3.org/2000/svg";
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const anim=(d,fn)=>new Promise(r=>{const t0=performance.now();const f=n=>{const t=Math.min(1,(n-t0)/(d*1000));fn(t);t<1?requestAnimationFrame(f):r()};requestAnimationFrame(f)});
+const loopSnd=(d,f,type,v)=>{for(let i=0;i<d/.12;i++)tone(f+(i%2)*25,.12,type,v,i*.12)};
+function spark(x,y,col){const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",3);c.setAttribute("fill",col);c.style.transition="transform .5s ease-out,opacity .5s";$("fx").appendChild(c);requestAnimationFrame(()=>{c.style.transform=`translate(${(Math.random()-.5)*40}px,${(Math.random()-.5)*40}px)`;c.style.opacity=0});setTimeout(()=>c.remove(),560)}
+const T=(id,txt)=>{$(id).textContent=txt};
+
+const GAME={welcome:"¡Bienvenido al Taller Maker! Vas a operar una máquina CNC. Pulsa comenzar.",intro:"Vas a operar una máquina CNC paso a paso. Haz clic sobre las partes de la máquina.",done:"¡Pieza mecanizada! Operaste la CNC de principio a fin."};
+const cutp=S("#cutp"),L=cutp.getTotalLength(),sp=$("spindle"),gx=$("gx");let pos={x:110,y:90};
+cutp.style.strokeDasharray=L;cutp.style.strokeDashoffset=L;cutp.style.opacity=0;
+const setSp=(x,y)=>{pos={x,y};sp.setAttribute("transform",`translate(${x},${y})`);gx.setAttribute("y",y-7)};
+const moveSp=(x,y,d)=>{const a={...pos};return anim(d,t=>setSp(a.x+(x-a.x)*t,a.y+(y-a.y)*t))};
+const steps=[
+ {t:"glasses",say:"Paso 1. Ponte las gafas de seguridad: haz clic en las gafas.",run:async()=>{const g=$("glasses");g.style.opacity=.5;g.style.pointerEvents="none";T("d1","Gafas: sí ✔");SFX.pick();await wait(500)}},
+ {t:"clamps",say:"Paso 2. Sujeta el material: haz clic en las sujeciones.",run:async()=>{$("clamps").classList.add("in");SFX.drop();await wait(700)}},
+ {t:"spindle",say:"Paso 3. Coloca la fresa: haz clic en el husillo.",run:async()=>{await anim(.7,t=>$("bit").setAttribute("r",8*t));SFX.pick();T("d2","Fresa: lista")}},
+ {t:"zero",say:"Paso 4. Fija el origen de la pieza: pulsa el botón azul.",run:async()=>{$("orig").style.opacity=1;T("d3","Origen: fijado");SFX.pick();await wait(500)}},
+ {t:"start",say:"Paso 5. Presiona el botón verde de iniciar.",run:async()=>{
+   T("d4","Trabajando");await moveSp(200,150,.7);cutp.style.opacity=1;loopSnd(5,110,"sawtooth",.05);
+   await anim(5,t=>{const p=cutp.getPointAtLength(t*L);cutp.style.strokeDashoffset=L*(1-t);setSp(p.x,p.y);if(Math.random()<.5)spark(p.x,p.y,"#e9c98f")});
+   await moveSp(110,90,.7);T("d4","Terminado");SFX.ok()}},
+ {t:"stock",say:"Paso 6. La fresa ya se detuvo. Retira el material: haz clic en la madera.",run:async()=>{$("clamps").classList.remove("in");const s=$("stock");s.style.pointerEvents="none";[s,cutp].forEach(e=>{e.style.transition="transform .8s,opacity .8s";e.style.transform="translate(0,-40px)";e.style.opacity=0});SFX.drop();await wait(850)}}
+];
+
+let step=0,busy=false,started=false;
+function segs(){$("segs").innerHTML=steps.map((_,i)=>`<div class="seg ${i<step?"done":i===step?"on":""}"></div>`).join("");$("sub").textContent=step<steps.length?`Paso ${step+1} de ${steps.length}`:"¡Listo!"}
+$("goBtn").onclick=()=>{ac();SFX.click();if(started){location.reload();return}started=true;$("goBtn").hidden=true;segs();say(GAME.intro+" "+steps[0].say)};
+$("hintBtn").onclick=()=>{SFX.click();if(!started||step>=steps.length)return;const e=$(steps[step].t);e.classList.add("glow");setTimeout(()=>e.classList.remove("glow"),3000)};
+$("svg").addEventListener("click",async ev=>{
+  const h=ev.target.closest(".hs");if(!h||busy||!started||step>=steps.length)return;
+  const s=steps[step];
+  if(h.id!==s.t){SFX.bad();say("Todavía no. "+s.say);return}
+  busy=true;SFX.ok();await s.run();step++;segs();busy=false;
+  if(step<steps.length)say("¡Bien! "+steps[step].say);
+  else{SFX.win();say(GAME.done);$("goBtn").textContent="Jugar de nuevo";$("goBtn").hidden=false}
+});
+segs();
+$("msg").textContent=lastMsg=GAME.welcome;
+$("sndBtn").onclick=e=>{sndOn=!sndOn;e.currentTarget.textContent=`🎮 Sonido: ${sndOn?"sí":"no"}`;e.currentTarget.setAttribute("aria-pressed",sndOn);if(sndOn)SFX.click()};
+$("voiceBtn").onclick=e=>{voiceOn=!voiceOn;e.currentTarget.textContent=`🔊 Voz: ${voiceOn?"sí":"no"}`;if(!voiceOn&&window.speechSynthesis){speechSynthesis.cancel();$("locBtn").classList.remove("speaking")}else say(lastMsg);SFX.click()};
+$("repBtn").onclick=()=>{SFX.click();say(lastMsg)};
+$("locBtn").onclick=()=>{SFX.click();say(lastMsg)};
+$("closeG").onclick=()=>{SFX.click();$("guide").hidden=true;if(window.speechSynthesis)speechSynthesis.cancel()};
+</script>
+</body>
+</html>
